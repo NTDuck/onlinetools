@@ -424,19 +424,64 @@ const TOOLS = [
   { id: "image-to-base64", name: "Image to Base64", glyph: "🖼", blurb: "Convert an image file into a Base64 data URI you can embed anywhere.", render: imageToBase64 },
 ];
 
+const TINTS = ["#eef4fb", "#fdeeea", "#eefaf1", "#f5f0fb", "#fdf6e7", "#eaf6f8", "#fbeef5", "#f0f2f6"];
+
 function landing() {
   const main = document.getElementById("app");
   main.replaceChildren(
-    h("section", { class: "tool-grid", "aria-label": "Tools" },
-      ...TOOLS.map((t) =>
-        h("a", { class: "tool-card", href: "#/" + t.id },
-          h("span", { class: "glyph", "aria-hidden": "true" }, t.glyph),
-          h("h2", {}, t.name),
-          h("p", {}, t.blurb)
+    h("div", { class: "container" },
+      h("nav", { class: "quick-links", "aria-label": "Quick links" },
+        ...TOOLS.map((t) => h("a", { class: "quick-link", href: "#/" + t.id }, t.name))
+      ),
+      h("h2", { class: "section-title" }, "All tools"),
+      h("section", { class: "tool-grid", "aria-label": "Tools" },
+        ...TOOLS.map((t, i) =>
+          h("a", { class: "tool-card", href: "#/" + t.id, "data-name": (t.name + " " + t.blurb).toLowerCase() },
+            h("span", { class: "glyph", "aria-hidden": "true", style: "background:" + TINTS[i % TINTS.length] }, t.glyph),
+            h("h2", {}, t.name),
+            h("p", {}, t.blurb),
+            h("span", { class: "open-link", "aria-hidden": "true" }, "Open →")
+          )
+        )
+      ),
+      h("div", { class: "no-match", hidden: "" }, "No tools match your search. Try a different word."),
+      h("section", { class: "features", "aria-label": "Why Web Toolbox" },
+        h("div", { class: "feature" },
+          h("span", { class: "feature-emoji", "aria-hidden": "true" }, "🔒"),
+          h("h2", {}, "Private by design"),
+          h("p", {}, "Your data never leaves your device — there is no server to upload it to.")
+        ),
+        h("div", { class: "feature" },
+          h("span", { class: "feature-emoji", "aria-hidden": "true" }, "🚪"),
+          h("h2", {}, "No sign-up"),
+          h("p", {}, "No accounts, no email, no tracking. Open the page and start working.")
+        ),
+        h("div", { class: "feature" },
+          h("span", { class: "feature-emoji", "aria-hidden": "true" }, "🔌"),
+          h("h2", {}, "Works offline"),
+          h("p", {}, "Once the page is loaded, the tools keep running even without a connection.")
         )
       )
     )
   );
+  bindSearch();
+}
+
+function bindSearch() {
+  const input = document.getElementById("tool-search");
+  if (!input || input.dataset.bound) return;
+  input.dataset.bound = "1";
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    let visible = 0;
+    document.querySelectorAll(".tool-card").forEach((card) => {
+      const show = !q || card.dataset.name.includes(q);
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    const none = document.querySelector(".no-match");
+    if (none) none.hidden = visible > 0;
+  });
 }
 
 function notFound(id) {
@@ -450,24 +495,43 @@ function notFound(id) {
 }
 
 function renderTool(tool) {
+  const inputs = h("div", { class: "tool-inputs" });
   const page = h("div", { class: "tool-page" },
     h("a", { class: "back-link", href: "#/" }, "← All tools"),
     h("h1", {}, tool.name),
-    h("p", { class: "tool-desc" }, tool.blurb)
+    h("p", { class: "tool-desc" }, tool.blurb),
+    h("div", { class: "tool-cols" }, inputs)
   );
-  tool.render(page);
+  tool.render(inputs);
+  // Lift the output block out of the inputs wrapper so the grid can place
+  // input (left) and output (right) side by side on wide screens.
+  for (const block of inputs.querySelectorAll(":scope > .output-block")) {
+    page.querySelector(".tool-cols").append(block);
+  }
   document.getElementById("app").replaceChildren(page);
   document.title = tool.name + " — Web Toolbox";
 }
 
+function fillFooterTools() {
+  const list = document.getElementById("footer-tools");
+  if (!list) return;
+  for (const t of TOOLS) {
+    const li = document.createElement("li");
+    li.append(Object.assign(document.createElement("a"), { href: "#/" + t.id, textContent: t.name }));
+    list.append(li);
+  }
+}
+
 function route() {
-  document.title = "Web Toolbox — Free tools that run entirely in your browser";
   const id = location.hash.replace(/^#\/?/, "").split("?")[0];
+  document.body.classList.toggle("home", !id);
+  document.title = "Web Toolbox — Free tools that run entirely in your browser";
   if (!id) { landing(); return; }
   const tool = TOOLS.find((t) => t.id === id);
   if (tool) renderTool(tool);
   else notFound(id);
 }
 
+fillFooterTools();
 window.addEventListener("hashchange", route);
 route();
